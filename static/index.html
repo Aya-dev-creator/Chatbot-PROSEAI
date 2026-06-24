@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PROSE AI — Assistant Documentaire</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
+</head>
+<body class="{% if theme == 'light' %}theme-light{% elif theme == 'dark' %}theme-dark{% else %}theme-auto{% endif %}">
+  <div class="bg-orbs">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <div class="app-shell">
+
+    <!-- ═══════════════════════════════════════════
+         SIDEBAR GAUCHE — Marque + historique
+    ════════════════════════════════════════════ -->
+    <aside class="sidebar-left">
+      <div class="brand-card">
+        <div class="header__logo">
+          <span class="logo-badge">P</span>
+          <div class="header__titles">
+            <h1>PROSE AI</h1>
+            <p>Assistant documentaire intelligent</p>
+          </div>
+        </div>
+
+        <form action="/reset" method="post" class="new-chat-form">
+          <button class="new-chat-btn" type="submit">
+            <span>+</span>
+            Nouvelle conversation
+          </button>
+        </form>
+      </div>
+
+      <section class="conversation-panel">
+        <h2 class="panel-label">Conversations</h2>
+        <div class="conversation-list">
+          {% if history %}
+            {% for item in history|reverse %}
+              <article class="conversation-item{% if loop.first %} is-active{% endif %}">
+                <div class="conversation-item__top">
+                  <span class="conversation-item__icon">◻</span>
+                  <strong>{{ item.question[:26] }}{% if item.question|length > 26 %}…{% endif %}</strong>
+                  <span class="conversation-item__time">{{ item.time or '--:--' }}</span>
+                </div>
+                <p>{{ item.answer[:56] }}{% if item.answer|length > 56 %}…{% endif %}</p>
+              </article>
+            {% endfor %}
+          {% else %}
+            <p class="conversation-empty">Aucune conversation pour le moment.</p>
+          {% endif %}
+        </div>
+      </section>
+    </aside>
+
+    <!-- ═══════════════════════════════════════════
+         PANNEAU CENTRAL — Chat
+    ════════════════════════════════════════════ -->
+    <main class="content-panel">
+      <div class="content-topbar">
+        <nav class="theme-switch" aria-label="Thème">
+          <a class="theme-pill{% if theme == 'auto' %} is-active{% endif %}" href="/theme/auto" {% if theme == 'auto' %}aria-current="page"{% endif %}>Auto</a>
+          <a class="theme-pill{% if theme == 'light' %} is-active{% endif %}" href="/theme/light" {% if theme == 'light' %}aria-current="page"{% endif %}>Clair</a>
+          <a class="theme-pill{% if theme == 'dark' %} is-active{% endif %}" href="/theme/dark" {% if theme == 'dark' %}aria-current="page"{% endif %}>Sombre</a>
+        </nav>
+      </div>
+
+      <!-- Hero : visible seulement s'il n'y a pas encore de messages -->
+      {% if not history %}
+      <section class="hero-card">
+        <div class="hero-icon">✦</div>
+        <h2>Bonjour !</h2>
+        <p class="hero-title">Je suis l'assistant documentaire <strong>PROSE AI</strong></p>
+        <p class="hero-subtitle">Posez vos questions sur vos documents. Je trouve les réponses et vous cite les sources.</p>
+      </section>
+      {% endif %}
+
+      <!-- Fenêtre de chat -->
+      <section class="chat-window" id="chatWindow">
+        {% for item in history %}
+
+        <!-- Message utilisateur -->
+        <div class="message message--user">
+          <div class="message__bubble">
+            <div class="message__text">{{ item.question | e }}</div>
+            <div class="message__meta">{{ item.time or '--:--' }}</div>
+          </div>
+        </div>
+
+        <!-- Réponse assistant — 3 variantes : erreur / hors-domaine / normale -->
+        {% if item.answer and (item.answer.startswith('⚠') or item.answer.startswith('❌')) %}
+          {# Hors-domaine ou erreur système #}
+          <div class="message message--assistant message--ood{% if item.answer.startswith('⚠') %} message--error{% endif %}">
+            <div class="message__avatar message__avatar--ood">
+              {% if item.answer.startswith('⚠') %}⚠{% else %}🔍{% endif %}
+            </div>
+            <div class="message__bubble message__bubble--ood">
+              <div class="message__text">{{ item.answer | e }}</div>
+              <div class="message__footer">
+                <span class="badge-ood">Hors documentation</span>
+                <span>{{ item.time or '--:--' }}</span>
+              </div>
+            </div>
+          </div>
+
+        {% else %}
+          {# Réponse documentaire normale #}
+          <div class="message message--assistant">
+            <div class="message__avatar">✦</div>
+            <div class="message__bubble">
+              <div class="message__text">{{ item.answer | e }}</div>
+              <div class="message__footer">
+                <span>
+                  {% if item.sources %}
+                    {{ item.sources|length }} source{% if item.sources|length > 1 %}s{% endif %}
+                  {% else %}
+                    Réponse
+                  {% endif %}
+                </span>
+                <span>{{ item.time or '--:--' }}</span>
+              </div>
+            </div>
+          </div>
+        {% endif %}
+
+        {% endfor %}
+
+        <!-- Indicateur de chargement CSS (visible uniquement pendant le POST) -->
+        <div class="typing-indicator" id="typingIndicator" aria-hidden="true">
+          <div class="message__avatar">✦</div>
+          <div class="typing-bubble">
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+          </div>
+        </div>
+
+        <div id="bottom"></div>
+      </section>
+
+      <!-- Formulaire d'envoi -->
+      <form class="input-bar" action="/#bottom" method="post" id="chatForm">
+        <div class="input-wrapper">
+          <textarea
+            name="question"
+            class="input-field"
+            id="questionInput"
+            placeholder="Posez votre question sur vos documents…"
+            rows="2"
+            autocomplete="off"
+            required
+          ></textarea>
+          <button type="submit" class="btn-send" aria-label="Envoyer" id="sendBtn">
+            <svg xmlns="http://www.w3.org/2000/svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="22" y1="2" x2="11" y2="13"/>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+            </svg>
+          </button>
+        </div>
+      </form>
+    </main>
+
+    <!-- ═══════════════════════════════════════════
+         SIDEBAR DROITE — Sources
+    ════════════════════════════════════════════ -->
+    <aside class="sources-panel" id="sourcesPanel">
+      <h2 class="sources-panel__title">Sources consultées</h2>
+      <div id="sourcesList" class="sources-list">
+        {% if last_sources and last_sources|length > 0 %}
+          {% for src in last_sources %}
+            <article class="source-card">
+              <div class="source-card__header">
+                <div class="source-card__icon">📄</div>
+                <div class="source-card__headings">
+                  <div class="source-card__title" title="{{ src.titre | e }}">{{ src.titre | e }}</div>
+                  <div class="source-card__meta">Source documentaire</div>
+                </div>
+                <span class="source-card__tag">PDF</span>
+              </div>
+              <div class="source-card__scoreline">
+                <span>Pertinence</span>
+                <strong>{{ src.pertinence }}%</strong>
+              </div>
+              <div class="score-bar">
+                <div class="score-fill" style="width: {{ src.pertinence }}%"></div>
+              </div>
+            </article>
+          {% endfor %}
+        {% else %}
+          <p class="sources-empty">Les sources consultées apparaîtront ici après votre première question.</p>
+        {% endif %}
+      </div>
+    </aside>
+
+  </div>
+</body>
+</html>

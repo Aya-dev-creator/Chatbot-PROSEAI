@@ -1,0 +1,31 @@
+# Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# ChromaDB database
+chroma_db/
+
+# Temporary / uploads directory
+.uploads/
+
+# PDF documents inside prose_docs
+prose_docs/*.pdf
+
+# Qodo extension config
+.qodo/
+
+# VS Code configuration
+.vscode/
+
+# System files
+.DS_Store
+Thumbs.db
+desktop.ini
